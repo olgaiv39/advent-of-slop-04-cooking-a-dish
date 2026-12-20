@@ -12,7 +12,7 @@ export const directions = [
   'Spoon in heaped tablespoons of mixture and flatten it into thin rounds. Fry in batches for about 3–4 minutes per side until golden, crisp at the edges and cooked through.',
   'Drain briefly on a clean paper towel. Serve hot with sour cream, fresh dill if you like and black tea.',
 ];
-export const recipeIntro = 'Draniki (дранікі) are finely grated potato pancakes widely eaten in Belarus. This household variation uses onion and the potato’s own starch to bind the batter.';
+export const recipeIntro = 'Draniki are finely grated potato pancakes widely eaten in Belarus. This household variation uses onion and the potato’s own starch to bind the batter.';
 export const yieldText = 'About 10–12 small pancakes · 30–40 minutes';
 export const recipeSources = [
   ['St. Elisabeth Convent, Minsk · Method', 'https://obitel-minsk.org/en/belarusian-draniki'],
