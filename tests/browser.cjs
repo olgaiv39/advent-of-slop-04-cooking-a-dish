@@ -120,12 +120,19 @@ async function main() {
     assert.equal(download.suggestedFilename(),'draniki-recipe-postcard.png');
     const data=await fs.readFile(await download.path());
     assert.deepEqual(pngSize(data),[1800,2400]);
-    const dimensions=await desktop.evaluate(async source=>{
+    const snapshot=await desktop.evaluate(async ({source,capture})=>{
       const bitmap=await createImageBitmap(await(await fetch(source)).blob());
-      return [bitmap.width,bitmap.height];
-    },'data:image/png;base64,'+data.toString('base64'));
-    assert.deepEqual(dimensions,[1800,2400]);
-    if(capture)await fs.writeFile('qa-output/postcard.png',data);
+      const dimensions=[bitmap.width,bitmap.height];
+      if(!capture) return {dimensions};
+      const canvas=Object.assign(document.createElement('canvas'),{width:720,height:960});
+      canvas.getContext('2d').drawImage(bitmap,0,0,720,960);
+      return {dimensions,review:canvas.toDataURL('image/jpeg',.84).split(',')[1]};
+    },{source:'data:image/png;base64,'+data.toString('base64'),capture});
+    assert.deepEqual(snapshot.dimensions,[1800,2400]);
+    if(capture){
+      await fs.writeFile('qa-output/postcard.png',data);
+      await fs.writeFile('qa-output/postcard-review.jpg',Buffer.from(snapshot.review,'base64'));
+    }
     await desktop.getByRole('button',{name:'Cook again'}).click();
     await heading(desktop,'Peel the potatoes');
     assert.equal(await desktop.locator('progress').getAttribute('value'),'0');

@@ -41,7 +41,6 @@ jobs:
       - name: Save captures from Chromium
         run: |
           mkdir -p qa-output/parts
-          convert qa-output/postcard.png -resize 770x qa-output/postcard-review.jpg
           split -b 300000 -d -a 3 public/preview.png qa-output/parts/preview-
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
