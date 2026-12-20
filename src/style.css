@@ -69,7 +69,6 @@ body[data-stage=welcome] :focus-visible { outline-color:#eec695; }
 .hero-copy { max-width:min(42vw,650px); }
 .hero .overline { color:#f2bd99; }
 .hero h1 { font-size:clamp(4.7rem,10vw,10rem); letter-spacing:-.07em; line-height:.97; margin:.1em 0; }
-.hero h1 span { display:block; font-size:clamp(1.37rem,3vw,2.55rem); font-style:italic; color:#e4c29d; letter-spacing:.015em; margin:.55rem 0 0 .11em; }
 .tagline {
   font-size:clamp(1.26rem,2.6vw,2.32rem); line-height:1.19; color:#fff0d8;
   margin:1.4rem 0 1.65rem; letter-spacing:-.028em;
@@ -139,7 +138,6 @@ dialog {
 dialog::backdrop { background:#1b100bc0; }
 .recipe-page { position:relative; padding:clamp(1rem,4vw,2.7rem); }
 .recipe-page h2 { font-size:clamp(2.35rem,6vw,4rem); margin:.15em 0 .28em; }
-.recipe-page h2 span { color:#8a352d;font-size:.41em;font-style:italic; }
 .recipe-meta { margin:.6rem 0 1rem; font:650 .76rem/1.6 var(--sans); color:#775040; }
 .close {
   position:absolute; top:.4rem;right:.4rem; min-width:44px; padding:.3rem;
@@ -164,7 +162,6 @@ dialog::backdrop { background:#1b100bc0; }
   .hero::before { background:linear-gradient(0deg,#211609f2 4%,#2c1c13cd 30%,#281b0f3f 58%,transparent 78%); }
   .hero-copy { max-width:100%; }
   .hero h1 { font-size:clamp(4.25rem,16vw,5.5rem); }
-  .hero h1 span { font-size:1.52rem; }
   .tagline { margin:1rem 0 1.15rem; }
   .hero-foot { left:5vw;bottom:1rem;font-size:.53rem; }
   .kitchen { width:100%; margin-bottom:1.2rem; }

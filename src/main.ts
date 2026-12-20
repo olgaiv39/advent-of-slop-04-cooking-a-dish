@@ -124,7 +124,7 @@ function header() {
 }
 const home = () => `<section class="hero" aria-labelledby="main-title"><div class="hero-copy">
   <p class="overline"><span class="diamond" aria-hidden="true"></span> A Belarusian kitchen</p>
-  <h1 id="main-title" tabindex="-1">Draniki<span lang="be">дранікі</span></h1>
+  <h1 id="main-title" tabindex="-1">Draniki</h1>
   <p class="tagline">Potatoes. Patience.<br>A little bit of Belarus.</p>
   <div class="actions">${button('start','Start cooking <span aria-hidden="true">→</span>',{primary:true})}<button class="text-button" type="button" data-action="recipe">Read the recipe</button></div>
   </div><div class="hero-foot">Finely grated · Shallow-fried · Served hot</div></section>`;
@@ -274,7 +274,7 @@ app.addEventListener('click',async event=>{
 function documentRecipe(){
   dialog.innerHTML=`<article class="recipe-page">
     <form method="dialog"><button class="close" value="close" aria-label="Close recipe">×</button></form>
-    <p class="overline">The recipe</p><h2 id="recipe-title">Draniki <span lang="be">дранікі</span></h2>
+    <p class="overline">The recipe</p><h2 id="recipe-title">Draniki</h2>
     <p>${recipeIntro}</p><p class="recipe-meta">${yieldText}</p>
     <div class="recipe-columns"><section><h3>Ingredients</h3><ul>${ingredients.map(i=>`<li>${i}</li>`).join('')}</ul></section>
     <section><h3>Method</h3><ol>${directions.map(d=>`<li>${d}</li>`).join('')}</ol></section></div>
@@ -288,7 +288,6 @@ function downloadPostcard(){
   c.fillStyle='#f6ead3';c.fillRect(0,0,1800,2400);
   c.strokeStyle='#a53730';c.lineWidth=3;c.strokeRect(54,56,1692,2288);
   c.fillStyle='#2e231b';c.font='124px Georgia';c.fillText('Draniki',111,229);
-  c.fillStyle='#903930';c.font='italic 52px Georgia';c.fillText('дранікі',560,220);
   stitching(c,117,107,34,4.7);
   c.fillStyle='#5e4639';c.font='29px system-ui';c.fillText(yieldText,117,291);
   c.save();c.translate(110,329);c.scale(1580/width,1580/width);drawScene(c,k,0,false);c.restore();
