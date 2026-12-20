@@ -19,7 +19,7 @@ async function main() {
     const page = await browser.newPage({...options,reducedMotion:'reduce'});
     page.setDefaultTimeout(7500);
     page.on('pageerror',error=>errors.push(error.message));
-    page.on('console',message=>{if(message.type()==='error')errors.push(message.text());});
+    page.on('console',message=>{if(message.type()==='error')errors.push(`${message.text()} ${message.location().url}`);});
     page.on('response',response=>{if(response.url().startsWith(site)&&response.status()>=400)errors.push(`${response.status()} ${response.url()}`);});
     await page.clock.install();
     await page.goto(site,{waitUntil:'networkidle'});
@@ -94,6 +94,10 @@ async function main() {
     await desktop.getByRole('button',{name:'Share',exact:true}).click();
     await desktop.getByRole('link',{name:/LinkedIn/}).waitFor();
     await desktop.keyboard.press('Escape');
+    await action(desktop,'audio').click();
+    await desktop.getByRole('button',{name:'Sound on'}).waitFor();
+    await action(desktop,'audio').click();
+    await desktop.getByRole('button',{name:'Sound off'}).waitFor();
     await action(desktop,'recipe').first().click();
     await desktop.getByRole('dialog',{name:/Draniki/}).waitFor();
     await desktop.getByText('500 g / 1.1 lb starchy potatoes',{exact:true}).waitFor();
