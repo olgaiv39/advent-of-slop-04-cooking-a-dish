@@ -26,3 +26,7 @@ TypeScript, Canvas 2D and Vite. Build output is static. To run `tests/browser.cj
 ## How it was made
 
 Codex (GPT-6) researched, implemented and tested the experience. The OpenAI image generation tool created the original artwork. The image model version and token totals were unavailable.
+
+## Docker
+
+Run `docker compose up --build` to serve the production build locally. See the [Docker guide](docs/docker.md) for the port, development and validation commands.
