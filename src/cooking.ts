@@ -28,42 +28,126 @@ export const peelStrokes = 7;
 export const onionStrokes = 5;
 export const grateStrokes = 14;
 export const stirCount = 6;
-export const makeKitchen = (stage: Stage = 'Welcome'): Kitchen => ({
-  stage, peeled: [0,0,0], potato: 0, onion: 0, grated: 0, moisture: 92, starch: false, salt: false, stirs: 0,
+export const makeKitchen = (stage: 'Welcome' | 'Peel' = 'Welcome'): Kitchen => ({
+  stage: stage === 'Peel' ? 'Peel' : 'Welcome', peeled: [0,0,0], potato: 0, onion: 0, grated: 0, moisture: 92, starch: false, salt: false, stirs: 0,
   heat: 0, temperature: 22, oil: false, slot: 0, pancakes: [null,null,null], cream: false, dill: false, tea: false,
 });
 
+const validIndex = (index: number, length: number) => Number.isInteger(index) && index >= 0 && index < length;
+const validTime = (time: number) => Number.isFinite(time) && time >= 0;
+const panStage = (k: Kitchen) => k.stage === 'Heat' || k.stage === 'Fry';
+
+// Discrete actions return false without changing the kitchen when unavailable.
+export function selectPotato(k: Kitchen, index: number) {
+  if (k.stage !== 'Peel' || !validIndex(index, k.peeled.length)) return false;
+  k.potato = index;
+  return true;
+}
 export function peel(k: Kitchen) {
-  k.peeled[k.potato] = Math.min(peelStrokes, k.peeled[k.potato]! + 1);
+  const amount = k.peeled[k.potato];
+  if (k.stage !== 'Peel' || !validIndex(k.potato, k.peeled.length) || amount === undefined || amount >= peelStrokes) return false;
+  k.peeled[k.potato] = amount + 1;
   if (k.peeled.every(amount => amount >= peelStrokes)) k.stage = 'Grate';
   else if (k.peeled[k.potato] === peelStrokes) k.potato = k.peeled.findIndex(amount => amount < peelStrokes);
+  return true;
 }
 export function grate(k: Kitchen) {
+  if (k.stage !== 'Grate' || k.peeled.some(amount => amount < peelStrokes) || k.grated >= grateStrokes) return false;
   if (k.onion < onionStrokes) k.onion++;
   else if (++k.grated === grateStrokes) k.stage = 'Drain';
+  return true;
+}
+export function setMoisture(k: Kitchen, value: number) {
+  if (k.stage !== 'Drain' || !Number.isInteger(value) || value < 20 || value > 92) return false;
+  k.moisture = value;
+  return true;
+}
+export function returnStarch(k: Kitchen) {
+  if (k.stage !== 'Drain') return false;
+  k.starch = true;
+  k.stage = 'Season';
+  return true;
+}
+export function addSalt(k: Kitchen) {
+  if (k.stage !== 'Season' || !k.starch || k.salt) return false;
+  k.salt = true;
+  return true;
 }
 export function mix(k: Kitchen) {
-  if (k.salt && ++k.stirs === stirCount) k.stage = 'Heat';
+  if (k.stage !== 'Season' || !k.starch || !k.salt || k.stirs >= stirCount) return false;
+  if (++k.stirs === stirCount) k.stage = 'Heat';
+  return true;
+}
+export function setHeat(k: Kitchen, heat: number) {
+  if (!panStage(k) || !validIndex(heat, targetHeat.length)) return false;
+  k.heat = heat;
+  return true;
+}
+export function addOil(k: Kitchen) {
+  if (k.stage !== 'Heat' || k.oil) return false;
+  k.oil = true;
+  return true;
+}
+export function selectSlot(k: Kitchen, slot: number) {
+  if (k.stage !== 'Fry' || !validIndex(slot, k.pancakes.length)) return false;
+  k.slot = slot;
+  return true;
 }
 export function spoon(k: Kitchen, slot: number, now: number) {
-  if (!k.oil || k.pancakes[slot]) return;
+  // A cold or switched-off pan is playable. It browns slowly or not at all.
+  if (!panStage(k) || !k.oil || !validIndex(slot, k.pancakes.length) || k.pancakes[slot] !== null || !validTime(now)) return false;
   k.stage = 'Fry';
   k.pancakes[slot] = { browning: [0,0], down: 0, where: 'pan', flipped: false, turnAt: now };
   const free = k.pancakes.findIndex(p => p === null);
   k.slot = free < 0 ? slot : free;
+  return true;
 }
-export function turn(p: Pancake, now: number) {
+const fryingPiece = (k: Kitchen, slot: number) =>
+  k.stage === 'Fry' && validIndex(slot, k.pancakes.length) ? k.pancakes[slot] : undefined;
+export function turn(k: Kitchen, slot: number, now: number) {
+  const p = fryingPiece(k, slot);
+  if (p?.where !== 'pan' || !validTime(now) || now < p.turnAt) return false;
   p.down = p.down === 0 ? 1 : 0;
   p.flipped = true;
   p.turnAt = now;
+  return true;
 }
-export const allPlated = (k: Kitchen) => k.pancakes.every(p => p?.where === 'plate');
+export function movePancake(k: Kitchen, slot: number, where: Pancake['where']) {
+  const p = fryingPiece(k, slot);
+  if (!p || (where !== 'pan' && where !== 'plate') || p.where === where) return false;
+  p.where = where;
+  return true;
+}
+export function replacePancake(k: Kitchen, slot: number) {
+  if (fryingPiece(k, slot)?.where !== 'plate') return false;
+  k.pancakes[slot] = null;
+  return true;
+}
+export const allPlated = (k: Kitchen) => k.pancakes.length === 3 && k.pancakes.filter(p => p?.where === 'plate').length === 3;
+export function serve(k: Kitchen) {
+  if (k.stage !== 'Fry' || !allPlated(k)) return false;
+  k.heat = 0;
+  k.stage = 'Serve';
+  return true;
+}
+export function garnish(k: Kitchen, item: 'cream' | 'dill' | 'tea') {
+  if (k.stage !== 'Serve') return false;
+  if (item === 'dill') k.dill = !k.dill;
+  else if ((item === 'cream' || item === 'tea') && !k[item]) k[item] = true;
+  else return false;
+  return true;
+}
+export function finish(k: Kitchen) {
+  if (k.stage !== 'Serve' || !k.cream || !k.tea) return false;
+  k.stage = 'Table';
+  return true;
+}
 export const visibleSide = (p: Pancake) => p.flipped ? p.browning[1 - p.down]! : 0;
 export const preferredMoisture = (k: Kitchen) => k.moisture >= 42 && k.moisture <= 64;
 export const colour = (n: number) => n >= 1.53 ? 'Dark' : n >= .79 ? 'Golden' : n >= .41 ? 'Light gold' : 'Pale';
 
 export function advanceHeat(k: Kitchen, seconds: number) {
-  if (k.stage !== 'Heat' && k.stage !== 'Fry') return;
+  if (!panStage(k) || !validTime(seconds) || seconds === 0) return;
   const target = targetHeat[k.heat] ?? 22;
   // Integrate the heat ramp independently of paint frequency. Browning caps after charring.
   let left = Math.min(seconds, 240);

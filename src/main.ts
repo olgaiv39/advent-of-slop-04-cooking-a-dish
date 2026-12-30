@@ -1,8 +1,9 @@
 import './style.css';
 import { assetsReady, drawScene, height, panPlaces, potatoPlaces, stitching, width } from './art';
 import {
-  advanceHeat, allPlated, assessment, clamp, colour, grate, grateStrokes, heatLabels, makeKitchen, mix,
-  onionStrokes, peel, peelStrokes, spoon, steps, stirCount, turn, type Kitchen,
+  addOil, addSalt, advanceHeat, allPlated, assessment, clamp, colour, finish, garnish, grate, grateStrokes, heatLabels,
+  makeKitchen, mix, movePancake, onionStrokes, peel, peelStrokes, replacePancake, returnStarch, selectPotato, selectSlot,
+  serve, setHeat, setMoisture, spoon, steps, stirCount, turn, type Kitchen,
 } from './cooking';
 import { directions, ingredients, recipeIntro, recipeSources, yieldText } from './recipe';
 import { KitchenSound } from './sound';
@@ -173,10 +174,8 @@ function finishChange(previous:Kitchen['stage'],action?:string,value?:string){
 }
 function applyWork(){
   const before=k.stage;
-  if(k.stage==='Peel') peel(k);
-  else if(k.stage==='Grate') grate(k);
-  else if(k.stage==='Season'&&k.salt) mix(k);
-  else return;
+  const changed=before==='Peel'?peel(k):before==='Grate'?grate(k):mix(k);
+  if(!changed)return;
   motion=performance.now();
   sound.tap(true);
   finishChange(before);
@@ -195,8 +194,8 @@ function attachSurface(){
       const places=k.stage==='Fry'?panPlaces:potatoPlaces;
       const index=places.findIndex(([cx,cy])=>((x-cx)/110)**2+((y-cy)/79)**2<=1);
       if(index<0) return;
-      if(k.stage==='Fry'){ k.slot=index; refresh(); return; }
-      k.potato=index;refresh();
+      if(k.stage==='Fry'){ if(selectSlot(k,index))refresh(); return; }
+      if(selectPotato(k,index))refresh();
     }
     if(!canvas.classList.contains('gesture'))return;
     if(k.stage==='Grate'&&(x>650||y<85||y>550))return;
@@ -219,12 +218,12 @@ function attachSurface(){
 app.addEventListener('input',event=>{
   const input=event.target as HTMLInputElement;
   if(input.id==='heat'){
-    k.heat=Number(input.value);
+    if(!setHeat(k,Number(input.value)))return;
     const label=heatLabels[k.heat]!;
     input.setAttribute('aria-valuetext',label);
     setText('heat-setting',label);
   } else if(input.id==='moisture'){
-    k.moisture=Number(input.value);
+    if(!setMoisture(k,Number(input.value)))return;
     setText('moisture-value',`${k.moisture}%`);
     setText('moisture-feedback',moistureFeedback());
   }
@@ -238,7 +237,6 @@ app.addEventListener('click',async event=>{
   const value=btn.dataset.value;
   const previous=k.stage;
   const now=performance.now();
-  const p=k.pancakes[k.slot];
   switch(action){
     case 'start': case 'restart': k=makeKitchen('Peel');render(true);return;
     case 'recipe': dialog.showModal();return;
@@ -248,24 +246,25 @@ app.addEventListener('click',async event=>{
       btn.textContent=sound.enabled?'Sound on':'Sound off';
       btn.setAttribute('aria-pressed',String(sound.enabled));
       return;
-    case 'potato': k.potato=Number(value);break;
-    case 'peel': peel(k);sound.tap(true);break;
-    case 'grate': grate(k);motion=now;sound.tap(true);break;
-    case 'starch': k.starch=true;k.stage='Season';sound.tap(true);break;
-    case 'salt': k.salt=true;sound.tap(true);break;
-    case 'stir': mix(k);motion=now;sound.tap(true);break;
-    case 'oil': k.oil=true;sound.tap(true);break;
-    case 'slot': k.slot=Number(value);break;
-    case 'spoon': spoon(k,k.slot,now);sound.tap();break;
-    case 'flip': if(p?.where==='pan'){turn(p,now);sound.tap();}break;
-    case 'plate': if(p?.where==='pan'){p.where='plate';sound.tap();}break;
-    case 'return': if(p?.where==='plate')p.where='pan';break;
-    case 'replace': if(p?.where==='plate')k.pancakes[k.slot]=null;break;
-    case 'serve': if(allPlated(k)) {k.heat=0;k.stage='Serve';}break;
-    case 'cream': k.cream=true;break;
-    case 'dill': k.dill=!k.dill;break;
-    case 'tea': k.tea=true;sound.tap(true);break;
-    case 'table': if(k.cream&&k.tea)k.stage='Table';break;
+    case 'potato': if(!selectPotato(k,Number(value)))return;break;
+    case 'peel': if(!peel(k))return;sound.tap(true);break;
+    case 'grate': if(!grate(k))return;motion=now;sound.tap(true);break;
+    case 'starch': if(!returnStarch(k))return;sound.tap(true);break;
+    case 'salt': if(!addSalt(k))return;sound.tap(true);break;
+    case 'stir': if(!mix(k))return;motion=now;sound.tap(true);break;
+    case 'oil': if(!addOil(k))return;sound.tap(true);break;
+    case 'slot': if(!selectSlot(k,Number(value)))return;break;
+    case 'spoon': if(!spoon(k,k.slot,now))return;sound.tap();break;
+    case 'flip': if(!turn(k,k.slot,now))return;sound.tap();break;
+    case 'plate': if(!movePancake(k,k.slot,'plate'))return;sound.tap();break;
+    case 'return': if(!movePancake(k,k.slot,'pan'))return;break;
+    case 'replace': if(!replacePancake(k,k.slot))return;break;
+    case 'serve': if(!serve(k))return;break;
+    case 'cream': case 'dill': case 'tea':
+      if(!garnish(k,action))return;
+      if(action==='tea')sound.tap(true);
+      break;
+    case 'table': if(!finish(k))return;break;
     default: return;
   }
   finishChange(previous,action,value);
