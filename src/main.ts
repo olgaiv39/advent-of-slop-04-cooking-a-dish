@@ -7,6 +7,7 @@ import {
 } from './cooking';
 import { directions, ingredients, recipeIntro, recipeSources, yieldText } from './recipe';
 import { KitchenSound } from './sound';
+import { sampleStroke, type Stroke } from './gesture';
 
 const app = document.querySelector<HTMLElement>('#app')!;
 const dialog = document.querySelector<HTMLDialogElement>('#recipe')!;
@@ -16,7 +17,7 @@ let k = makeKitchen();
 let context: CanvasRenderingContext2D | null = null;
 let motion = 0;
 let dirty = true;
-let drag: { id:number; x:number; y:number; travel:number } | null = null;
+let drag: Stroke | null = null;
 const copy = {
   Peel: ['Peel the potatoes','Choose a potato. Brush across its skin to lift it a strip at a time.'],
   Grate: ['Grate finely','Pass the onion over the fine grater first, then grate the peeled potatoes into the same bowl.'],
@@ -172,9 +173,12 @@ function finishChange(previous:Kitchen['stage'],action?:string,value?:string){
   if(k.stage!==previous) render(true);
   else refresh(action,value);
 }
-function applyWork(){
-  const before=k.stage;
-  const changed=before==='Peel'?peel(k):before==='Grate'?grate(k):mix(k);
+function applyWork(stroke:Stroke,units:number){
+  const before=stroke.stage;
+  if(k.stage!==before||units===0)return;
+  const work=before==='Peel'?peel:before==='Grate'?grate:mix;
+  let changed=false;
+  while(units-- > 0&&k.stage===before&&work(k))changed=true;
   if(!changed)return;
   motion=performance.now();
   sound.tap(true);
@@ -188,7 +192,7 @@ function attachSurface(){
     return [(event.clientX-rect.left)*width/rect.width,(event.clientY-rect.top)*height/rect.height] as const;
   };
   canvas.addEventListener('pointerdown',event=>{
-    if(event.button!==0) return;
+    if(event.button!==0||drag||dialog.open||document.hidden) return;
     const [x,y]=coordinates(event);
     if(k.stage==='Fry'||k.stage==='Peel'){
       const places=k.stage==='Fry'?panPlaces:potatoPlaces;
@@ -197,19 +201,23 @@ function attachSurface(){
       if(k.stage==='Fry'){ if(selectSlot(k,index))refresh(); return; }
       if(selectPotato(k,index))refresh();
     }
+    const stage=k.stage;
+    if(stage!=='Peel'&&stage!=='Grate'&&stage!=='Season')return;
     if(!canvas.classList.contains('gesture'))return;
     if(k.stage==='Grate'&&(x>650||y<85||y>550))return;
     canvas.setPointerCapture(event.pointerId);
-    drag={id:event.pointerId,x,y,travel:0};
+    drag={id:event.pointerId,stage,x,y,remainder:0};
   });
   canvas.addEventListener('pointermove',event=>{
-    if(!drag||drag.id!==event.pointerId)return;
-    const [x,y]=coordinates(event);
-    drag.travel+=k.stage==='Grate'?Math.abs(y-drag.y):Math.hypot(x-drag.x,y-drag.y);
-    drag.x=x;drag.y=y;
-    if(drag.travel>=43){drag.travel-=43;applyWork();}
+    if(!drag||drag.id!==event.pointerId||drag.stage!==k.stage)return;
+    const samples=event.getCoalescedEvents?.();
+    let units=0;
+    for(const sample of samples?.length?samples:[event]){
+      units+=sampleStroke(drag,...coordinates(sample));
+    }
+    applyWork(drag,units);
   });
-  const end=()=>{drag=null;};
+  const end=(event:PointerEvent)=>{if(drag?.id===event.pointerId)drag=null;};
   canvas.addEventListener('pointerup',end);
   canvas.addEventListener('pointercancel',end);
   canvas.addEventListener('lostpointercapture',end);
@@ -218,6 +226,7 @@ function attachSurface(){
 app.addEventListener('input',event=>{
   const input=event.target as HTMLInputElement;
   if(input.id==='heat'){
+    settleHeat(performance.now());
     if(!setHeat(k,Number(input.value)))return;
     const label=heatLabels[k.heat]!;
     input.setAttribute('aria-valuetext',label);
@@ -237,16 +246,17 @@ app.addEventListener('click',async event=>{
   const value=btn.dataset.value;
   const previous=k.stage;
   const now=performance.now();
+  settleHeat(now);
   switch(action){
     case 'start': case 'restart': k=makeKitchen('Peel');render(true);return;
-    case 'recipe': dialog.showModal();return;
+    case 'recipe': drag=null;dialog.showModal();return;
     case 'postcard': downloadPostcard();return;
     case 'audio':
       await sound.toggle();
       btn.textContent=sound.enabled?'Sound on':'Sound off';
       btn.setAttribute('aria-pressed',String(sound.enabled));
       return;
-    case 'potato': if(!selectPotato(k,Number(value)))return;break;
+    case 'potato': if(!selectPotato(k,Number(value)))return;drag=null;break;
     case 'peel': if(!peel(k))return;sound.tap(true);break;
     case 'grate': if(!grate(k))return;motion=now;sound.tap(true);break;
     case 'starch': if(!returnStarch(k))return;sound.tap(true);break;
@@ -321,11 +331,16 @@ function downloadPostcard(){
 }
 
 let previousTime=performance.now(), lastPaint=previousTime, lastRead=previousTime;
-function tick(now:number){
-  const seconds=Math.max(0,(now-previousTime)/1000);
+function settleHeat(now:number){
+  // A queued animation timestamp can precede a more recent input event.
+  if(now<=previousTime)return;
+  const elapsed=(now-previousTime)/1000;
   previousTime=now;
+  if(!document.hidden&&!dialog.open)advanceHeat(k,elapsed);
+}
+function tick(now:number){
+  settleHeat(now);
   if(!document.hidden&&!dialog.open){
-    advanceHeat(k,seconds);
     const live=k.stage==='Heat'||k.stage==='Fry';
     const animate=live||k.stage==='Table'||(k.stage==='Serve'&&k.tea);
     if(dirty||(animate&&now-lastPaint>47)){paint(now);lastPaint=now;}
@@ -337,7 +352,7 @@ function tick(now:number){
   } else {sound.level(0);}
   requestAnimationFrame(tick);
 }
-document.addEventListener('visibilitychange',()=>{previousTime=performance.now();if(document.hidden)sound.level(0);});
+document.addEventListener('visibilitychange',()=>{drag=null;previousTime=performance.now();if(document.hidden)sound.level(0);});
 dialog.addEventListener('close',()=>{previousTime=performance.now();dirty=true;});
 documentRecipe();
 render();

@@ -149,20 +149,37 @@ export const colour = (n: number) => n >= 1.53 ? 'Dark' : n >= .79 ? 'Golden' : 
 export function advanceHeat(k: Kitchen, seconds: number) {
   if (!panStage(k) || !validTime(seconds) || seconds === 0) return;
   const target = targetHeat[k.heat] ?? 22;
-  // Integrate the heat ramp independently of paint frequency. Browning caps after charring.
-  let left = Math.min(seconds, 240);
-  while (left > 0) {
-    const dt = Math.min(left, .5);
-    const previous = k.temperature;
-    k.temperature = target + (k.temperature - target) * Math.exp(-dt/5.2);
-    const thermal = Math.max(0, ((previous+k.temperature)/2-100)/77);
-    const moisture = 1 - Math.max(0, k.moisture-57)*.011;
-    const rate = .027 * Math.pow(thermal, 1.65) * moisture;
-    for (const piece of k.pancakes) {
-      if (piece?.where !== 'pan') continue;
-      piece.browning[piece.down] = Math.min(2.2, piece.browning[piece.down] + rate*dt);
-    }
-    left -= dt;
+  const start = k.temperature;
+  const at = (t: number) => target + (start - target) * Math.exp(-t / 5.2);
+  k.temperature = at(seconds);
+  if (!k.pancakes.some(piece => piece?.where === 'pan')) return;
+
+  // Separate the zero-rate interval at the 100-degree threshold.
+  let lo = 0, hi = seconds;
+  if (start <= 100 && k.temperature <= 100) return;
+  if ((start < 100) !== (k.temperature < 100)) {
+    const crossing = -5.2 * Math.log((100 - target) / (start - target));
+    if (start < 100) lo = crossing;
+    else hi = crossing;
+  }
+
+  const thermal = (temperature: number) => Math.pow(Math.max(0, (temperature - 100) / 77), 1.65);
+  // Past 140 s the remaining temperature transient is less than 5e-10 degrees
+  // over the authored range. Integrate the steady-state tail in one operation.
+  const limit = Math.min(hi, 140);
+  let exposure = Math.max(0, hi - Math.max(lo, limit)) * thermal(target);
+  while (lo < limit) {
+    const step = Math.min(.5, limit - lo);
+    const midpoint = lo + step / 2;
+    const offset = step * Math.sqrt(3 / 5) / 2;
+    exposure += step * (5 * thermal(at(midpoint - offset)) +
+      8 * thermal(at(midpoint)) + 5 * thermal(at(midpoint + offset))) / 18;
+    lo += step;
+  }
+  const increment = .027 * (1 - Math.max(0, k.moisture - 57) * .011) * exposure;
+  for (const piece of k.pancakes) {
+    if (piece?.where !== 'pan') continue;
+    piece.browning[piece.down] = Math.min(2.2, piece.browning[piece.down] + increment);
   }
 }
 export function assessment(k: Kitchen) {
