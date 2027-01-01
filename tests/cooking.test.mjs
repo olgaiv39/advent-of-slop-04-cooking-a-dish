@@ -228,3 +228,37 @@ test('the recipe quantities, yield and timing stay at the authored values',()=>{
   assert.match(directions[3],/3–4 minutes per side/);
   assert.deepEqual(model.targetHeat,[22,126,177,229]);
 });
+
+test('stroke units retain remainders across delivery and respect the grater axis', async () => {
+  const { sampleStroke } = await import('../src/gesture.ts');
+  for (const stage of ['Peel','Grate','Season']) {
+    const initial = {id:1,stage,x:0,y:0,remainder:0};
+    const one = {...initial};
+    assert.equal(sampleStroke(one,0,175),4);
+    const partition = {...initial};
+    assert.equal([20.5, 43, 99.25, 173, 175].reduce((sum,y)=>sum+sampleStroke(partition,0,y),0),4);
+    assert.deepEqual(one,partition);
+    assert.equal(sampleStroke(partition,0,132),1);
+    assert.equal(sampleStroke(partition,Infinity,132),0);
+    assert.equal(sampleStroke(partition,86,132),stage==='Grate'?0:2);
+  }
+});
+
+test('long, warming and cooling intervals preserve browning and temperature across partitions',()=>{
+  for(const [heat,start,duration] of [[2,22,32],[0,229,24],[1,22,600],[3,22,600]]) {
+    const coarse=prepare(83);
+    setHeat(coarse,heat);
+    makeBatch(coarse);
+    coarse.temperature=start;
+    turn(coarse,1,0);
+    movePancake(coarse,2,'plate');
+    const fine=structuredClone(coarse);
+    advanceHeat(coarse,duration);
+    for(let i=0;i<duration*16;i++)advanceHeat(fine,1/16);
+    assert.ok(Math.abs(coarse.temperature-fine.temperature)<1e-8);
+    for(let i=0;i<3;i++)for(let side=0;side<2;side++)
+      assert.ok(Math.abs(coarse.pancakes[i].browning[side]-fine.pancakes[i].browning[side])<1e-7);
+    assert.equal(coarse.pancakes[0].browning[0],coarse.pancakes[1].browning[1]);
+    assert.deepEqual(coarse.pancakes[2].browning,[0,0]);
+  }
+});
