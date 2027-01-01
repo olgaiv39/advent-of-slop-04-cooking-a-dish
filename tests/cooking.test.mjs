@@ -245,7 +245,7 @@ test('stroke units retain remainders across delivery and respect the grater axis
 });
 
 test('long, warming and cooling intervals preserve browning and temperature across partitions',()=>{
-  for(const [heat,start,duration] of [[2,22,32],[0,229,24],[3,22,600]]) {
+  for(const [heat,start,duration] of [[2,22,32],[0,229,24],[1,22,600],[3,22,600]]) {
     const coarse=prepare(83);
     setHeat(coarse,heat);
     makeBatch(coarse);

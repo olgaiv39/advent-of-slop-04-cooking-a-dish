@@ -1,9 +1,44 @@
 const assert=require('node:assert/strict');
 const {chromium}=require('playwright');
 
+async function flipBeforeFrame(browser){
+ const page=await browser.newPage({viewport:{width:1440,height:900}});
+ await page.addInitScript(()=>{
+  let now=1,frame;
+  Object.defineProperty(performance,'now',{value:()=>now});
+  window.requestAnimationFrame=callback=>{frame=callback;return 1;};
+  window.elapse=(ms,paint)=>{now+=ms;if(paint)frame(now);};
+ });
+ await page.goto(process.argv[2]||process.env.PLAY_URL);
+ const text=await page.evaluate(()=>{
+  const click=name=>document.querySelector('[data-action="'+name+'"]').click();
+  click('start');
+  for(let i=0;i<21;i++)click('peel');
+  for(let i=0;i<19;i++)click('grate');
+  click('starch');
+  click('salt');
+  for(let i=0;i<6;i++)click('stir');
+  const heat=document.querySelector('#heat');
+  heat.value='2';
+  heat.dispatchEvent(new Event('input',{bubbles:true}));
+  click('oil');
+  window.elapse(14500,true);
+  click('spoon');
+  document.querySelector('[data-action=slot][data-value="0"]').click();
+  window.elapse(52000,false);
+  click('flip');
+  window.elapse(0,true);
+  click('flip');
+  return document.querySelector('#piece-0').textContent;
+ });
+ await page.close();
+ return text;
+}
+
 (async()=>{
  const browser=await chromium.launch({executablePath:process.env.CHROME_BIN||undefined});
  const cases=[];
+ let elapsedSide;
  try{
   for(const mobile of [false,true]){
    for(const pattern of ['single','partitioned','foreign','overwrite','lost','visibility','coalesced']){
@@ -40,7 +75,9 @@ const {chromium}=require('playwright');
     await page.close();
    }
   }
+  elapsedSide=await flipBeforeFrame(browser);
  }finally{await browser.close();}
- console.log(JSON.stringify(cases,null,2));
+ console.log(JSON.stringify({cases,elapsedSide},null,2));
  for(const {mobile,pattern,progress,expected} of cases)assert.equal(progress,expected,`${mobile?'touch':'desktop'} ${pattern}`);
+ assert.equal(elapsedSide,'Pan side · Golden','A flip must first settle the old side through the action timestamp');
 })().catch(error=>{console.error(error);process.exitCode=1;});
